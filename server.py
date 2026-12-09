@@ -10,8 +10,8 @@ API (no email, no account prepared in advance) and asks it for a
 hosted hop in the US. Traffic then leaves through that hop, so the
 exit address is a US residential address instead of this host's own.
 When the hop is not available (setup refused, hop down, or a single
-connection fails) traffic goes out directly, and the setup is retried
-in the background.
+connection fails) the connection is refused: no traffic ever leaves
+directly from this host. The setup is retried in the background.
 """
 import asyncio
 import ipaddress
@@ -363,21 +363,18 @@ async def handle_client(reader, writer):
         writer.close()
         return
 
-    via = "direct"
+    # Fail closed: never let traffic leave via this host's own address.
+    # If there is no hop, refuse the connection. A fresh hop is
+    # bootstrapped in the background every RETRY_SECONDS.
     target = await _dial_via_hop(host, dest_port)
-    if target is not None:
-        target_reader, target_writer = target
-        via = "hop"
-    else:
-        try:
-            target_reader, target_writer = await asyncio.wait_for(
-                asyncio.open_connection(host, dest_port), timeout=15)
-        except Exception as exc:
-            log.info("connect %s:%d failed: %s", host, dest_port, exc)
-            writer.write(b"\x05\x05\x00\x01\x00\x00\x00\x00\x00\x00")
-            await writer.drain()
-            writer.close()
-            return
+    if target is None:
+        log.info("dropping %s:%d, no hop", host, dest_port)
+        writer.write(b"\x05\x04\x00\x01\x00\x00\x00\x00\x00\x00")
+        await writer.drain()
+        writer.close()
+        return
+    target_reader, target_writer = target
+    via = "hop"
 
     local = target_writer.get_extra_info("sockname") or ("0.0.0.0", 0)
     try:
