@@ -38,7 +38,7 @@ PORT = int(os.environ.get("PORT", "1080"))
 
 API_BASE = os.environ.get("UPSTREAM_API_BASE", "https://api.bringyour.com")
 COUNTRY = os.environ.get("UPSTREAM_COUNTRY", "US")
-RETRY_SECONDS = int(os.environ.get("BOOTSTRAP_RETRY_SECONDS", "1800"))
+RETRY_SECONDS = int(os.environ.get("BOOTSTRAP_RETRY_SECONDS", "300"))
 
 # Rate limit: >10 failed logins from one IP in 60s -> block it for 300s.
 _failed = {}
